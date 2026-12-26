@@ -59,3 +59,12 @@ summary{padding:13px 0}
 .modal-actions{position:sticky;bottom:0;grid-template-columns:1fr 1.5fr;background:var(--surface);margin:16px -20px 0;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
 .modal-actions .btn{padding:14px 8px}
 body:has(.modal:not(.hidden)){overflow:hidden}
+
+/* login dan hapus bot */
+.account,.inst-side{display:flex;align-items:center;gap:10px}
+.auth{max-width:420px;margin:0 auto;padding:24px 20px}
+.auth h1{font-size:34px;line-height:1.1;margin:8px 0}
+.auth .btn{width:100%;margin-top:10px}
+.error{color:var(--danger);min-height:1.5em;margin:10px 0 0}
+.del{background:none;border:1.5px solid var(--danger);color:var(--danger);border-radius:10px;padding:6px 12px;font:600 13px Figtree,system-ui,sans-serif;cursor:pointer}
+body:has(#auth:not(.hidden)){padding-bottom:20px}

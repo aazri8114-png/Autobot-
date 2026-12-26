@@ -84,7 +84,7 @@ function buildConfig({ botName, ownerName, ownerNumber }) {
 function copyBotSource(dest) {
   fs.cpSync(BOT_SRC, dest, {
     recursive: true,
-    filter: (p) => !/node_modules(\/|$)|[\\/]session(\/|$)|data\.json$|db\.json$/.test(p),
+    filter: (p) => !/node_modules(\/|$)|[\\/]session(\/|$)|data\.json$|db\.json$|\.npmrc$|\.env$/.test(p),
   });
 }
 
@@ -113,13 +113,92 @@ function serveStatic(req, res) {
   return true;
 }
 
+// ═══════════ akun & sesi ═══════════
+db.users ??= {};
+db.sessions ??= {};
+// setelah server dimulai ulang, proses bot sudah mati
+for (const i of Object.values(db.instances)) if (i.status === 'running' || i.status === 'pairing') i.status = 'stopped';
+saveDb();
+
+const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const fails = new Map(); // username -> { n, until }
+const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+const hashPass = (pass, salt) => crypto.scryptSync(pass, salt, 32).toString('hex');
+const tokenOf = (req) => (req.headers.cookie || '').match(/(?:^|;\s*)sid=([a-f0-9]{64})/)?.[1];
+function userOf(req) {
+  const t = tokenOf(req);
+  const s = t && db.sessions[sha(t)];
+  return s && s.exp > Date.now() && db.users[s.user] ? { name: s.user, ...db.users[s.user] } : null;
+}
+function setCookie(req, res, value, maxAge) {
+  const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+  res.setHeader('Set-Cookie', `sid=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure}`);
+}
+function startSession(req, res, name) {
+  const t = crypto.randomBytes(32).toString('hex');
+  db.sessions[sha(t)] = { user: name, exp: Date.now() + SESSION_MS };
+  saveDb();
+  setCookie(req, res, t, SESSION_MS / 1000);
+  send(res, 200, { username: name, admin: !!db.users[name].admin });
+}
+const owns = (user, inst) => !!inst && (user.admin || inst.userId === user.name);
+const PUBLIC = new Set(['POST /api/register', 'POST /api/login', 'POST /api/logout']);
+
 // ═══════════ handlers ═══════════
 const procs = new Map(); // id -> { child, code, status }
 
 const routes = {
+  'POST /api/register': async (req, res) => {
+    const body = await readJson(req);
+    const name = String(body.username || '').trim().toLowerCase();
+    const pass = String(body.password || '');
+    if (!/^[a-z0-9_]{3,20}$/.test(name)) return send(res, 400, { error: 'Username 3-20 karakter: huruf, angka, atau garis bawah.' });
+    if (pass.length < 8 || pass.length > 100) return send(res, 400, { error: 'Password minimal 8 karakter.' });
+    if (Object.hasOwn(db.users, name)) return send(res, 409, { error: 'Username sudah dipakai.' });
+    const salt = crypto.randomBytes(16).toString('hex');
+    db.users[name] = { salt, hash: hashPass(pass, salt), admin: Object.keys(db.users).length === 0 };
+    startSession(req, res, name);
+  },
+
+  'POST /api/login': async (req, res) => {
+    const body = await readJson(req);
+    const name = String(body.username || '').trim().toLowerCase();
+    const f = fails.get(name);
+    if (f && f.n >= 5 && f.until > Date.now()) return send(res, 429, { error: 'Terlalu banyak percobaan. Coba lagi 15 menit lagi.' });
+    const u = Object.hasOwn(db.users, name) ? db.users[name] : null;
+    if (!u || hashPass(String(body.password || '').slice(0, 100), u.salt) !== u.hash) {
+      fails.set(name, { n: f && f.until > Date.now() ? f.n + 1 : 1, until: Date.now() + 15 * 60 * 1000 });
+      return send(res, 401, { error: 'Username atau password salah.' });
+    }
+    fails.delete(name);
+    startSession(req, res, name);
+  },
+
+  'POST /api/logout': (req, res) => {
+    const t = tokenOf(req);
+    if (t) delete db.sessions[sha(t)];
+    saveDb();
+    setCookie(req, res, '', 0);
+    send(res, 200, { ok: true });
+  },
+
+  'GET /api/me': (req, res) => send(res, 200, { username: req.user.name, admin: !!req.user.admin }),
+
+  'POST /api/instances/:id/delete': (req, res, params) => {
+    const inst = db.instances[params.id];
+    if (!owns(req.user, inst)) return send(res, 404, { error: 'Bot tidak ditemukan.' });
+    const state = procs.get(params.id);
+    if (state?.child) state.child.kill();
+    procs.delete(params.id);
+    delete db.instances[params.id];
+    saveDb();
+    fs.rmSync(path.join(BOTS_DIR, inst.id), { recursive: true, force: true });
+    send(res, 200, { ok: true });
+  },
+
   'GET /api/features': (_req, res) => send(res, 200, { features: FEATURES, maxRunning: MAX_RUNNING, running: countRunning() }),
 
-  'GET /api/instances': (_req, res) => send(res, 200, { instances: Object.values(db.instances), maxRunning: MAX_RUNNING, running: countRunning() }),
+  'GET /api/instances': (req, res) => send(res, 200, { instances: Object.values(db.instances).filter((i) => owns(req.user, i)), maxRunning: MAX_RUNNING, running: countRunning() }),
 
   'POST /api/deploy-zip': async (req, res) => {
     let body; try { body = await readJson(req); } catch { return send(res, 400, { error: 'JSON tidak valid' }); }
@@ -157,7 +236,7 @@ const routes = {
     const dir = path.join(BOTS_DIR, id);
     copyBotSource(dir);
     fs.writeFileSync(path.join(dir, 'config.js'), buildConfig({ botName, ownerName, ownerNumber }));
-    db.instances[id] = { id, botName, ownerName, ownerNumber, status: 'created', createdAt: Date.now() };
+    db.instances[id] = { id, userId: req.user.name, botName, ownerName, ownerNumber, status: 'created', createdAt: Date.now() };
     saveDb();
     send(res, 200, { id });
   },
@@ -165,7 +244,8 @@ const routes = {
   'POST /api/pair/:id/start': async (req, res, params) => {
     const { id } = params;
     const inst = db.instances[id];
-    if (!inst) return send(res, 404, { error: 'Bot tidak ditemukan.' });
+    if (!owns(req.user, inst)) return send(res, 404, { error: 'Bot tidak ditemukan.' });
+    if (procs.get(id)?.child.exitCode === null) procs.get(id).child.kill();
     let body; try { body = await readJson(req); } catch { return send(res, 400, { error: 'JSON tidak valid' }); }
     const number = (body.number || '').replace(/\D/g, '');
     if (!/^62\d{8,13}$/.test(number)) return send(res, 400, { error: 'Format nomor salah. Contoh: 628123456789' });
@@ -179,13 +259,18 @@ const routes = {
     recordAttempt(number);
 
     const dir = path.join(BOTS_DIR, id);
+    // node_modules tidak ikut disalin, jadi ditautkan ke punya bot-source
+    const mods = path.join(dir, 'node_modules');
+    if (!fs.existsSync(mods)) fs.symlinkSync(path.resolve(BOT_SRC, 'node_modules'), mods, 'dir');
     const child = spawn(process.execPath, ['index.js'], { cwd: dir, env: { ...process.env, PAIR_NUMBER: number, BOT_SUPERVISED: '1' } });
     const state = { child, code: null, status: 'pairing' };
     procs.set(id, state);
     inst.status = 'pairing'; inst.number = number; saveDb();
 
     const onLine = (line) => {
-      const m = line.match(/KODE PAIRING:\s*([\d-]+)/);
+      if (/Masukkan nomor bot/.test(line)) child.stdin.write(number + "\n");
+      console.log(`[${id}] ${line}`);
+      const m = line.replace(/\x1b\[[0-9;]*m/g, '').match(/KODE PAIRING\s*:?\s*([A-Z0-9-]{8,})/);
       if (m) state.code = m[1];
       if (/Bot tersambung sebagai/.test(line)) { state.status = 'connected'; inst.status = 'running'; saveDb(); }
       if (/Koneksi putus/.test(line) && state.status !== 'connected') state.status = 'error';
@@ -197,17 +282,17 @@ const routes = {
     send(res, 200, { ok: true });
   },
 
-  'GET /api/pair/:id/status': (_req, res, params) => {
+  'GET /api/pair/:id/status': (req, res, params) => {
     const state = procs.get(params.id);
     const inst = db.instances[params.id];
-    if (!state || !inst) return send(res, 404, { error: 'Belum ada proses pairing untuk bot ini.' });
+    if (!state || !owns(req.user, inst)) return send(res, 404, { error: 'Belum ada proses pairing untuk bot ini.' });
     send(res, 200, { status: state.status, code: state.code, botName: inst.botName, ownerName: inst.ownerName, ownerNumber: inst.ownerNumber });
   },
 
-  'POST /api/instances/:id/stop': (_req, res, params) => {
+  'POST /api/instances/:id/stop': (req, res, params) => {
     const state = procs.get(params.id);
     const inst = db.instances[params.id];
-    if (!inst) return send(res, 404, { error: 'Tidak ditemukan.' });
+    if (!owns(req.user, inst)) return send(res, 404, { error: 'Tidak ditemukan.' });
     if (state?.child && !state.child.killed) state.child.kill();
     inst.status = 'stopped'; saveDb();
     send(res, 200, { ok: true });
@@ -233,6 +318,11 @@ function matchRoute(method, url) {
 const server = http.createServer(async (req, res) => {
   const url = req.url.split('?')[0];
   const match = matchRoute(req.method, url);
+  if (url.startsWith('/api/')) res.setHeader('Cache-Control', 'no-store');
+  if (match && !PUBLIC.has(`${req.method} ${url}`)) {
+    req.user = userOf(req);
+    if (!req.user) return send(res, 401, { error: 'Silakan masuk dulu.' });
+  }
   if (match) { try { await match.fn(req, res, match.params); } catch (e) { send(res, 500, { error: e.message }); } return; }
   if (req.method === 'GET' && serveStatic(req, res)) return;
   send(res, 404, { error: 'Not found' });

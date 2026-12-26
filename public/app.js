@@ -6,6 +6,7 @@ let pairTimer = null;
 async function api(url, opts) {
   const res = await fetch(url, opts);
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && url !== '/api/login') showApp(false);
   if (!res.ok) { const err = new Error(data.error || 'Server bot belum tersambung. Coba lagi nanti.'); err.data = data; err.status = res.status; throw err; }
   return data;
 }
@@ -22,7 +23,10 @@ async function refreshSlots() {
     list.innerHTML = d.instances.map((i) => `
       <div class="inst-card">
         <div><b>${esc(i.botName)}</b><span class="meta">${esc(i.ownerName)} • ${esc(i.number || i.ownerNumber)}</span></div>
-        <span class="badge ${i.status}">${labelStatus(i.status)}</span>
+        <div class="inst-side">
+          <span class="badge ${i.status}">${labelStatus(i.status)}</span>
+          <button class="del" data-del="${esc(i.id)}" data-name="${esc(i.botName)}">Hapus</button>
+        </div>
       </div>`).join('') || '<p style="color:var(--muted)">Belum ada bot yang dibuat.</p>';
   } catch { $('#slots').textContent = 'gagal memuat slot'; }
 }
@@ -131,5 +135,39 @@ function pollPairing() {
   }, 2000);
 }
 
-refreshSlots();
-setInterval(refreshSlots, 8000);
+// ── hapus bot ──
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-del]');
+  if (!btn || !confirm(`Hapus bot "${btn.dataset.name}"? Sesi dan datanya ikut terhapus.`)) return;
+  try { await api(`/api/instances/${btn.dataset.del}/delete`, { method: 'POST' }); refreshSlots(); }
+  catch (err) { alert(err.message); }
+});
+
+// ── login ──
+let slotTimer = null;
+function showApp(loggedIn) {
+  $('#auth').classList.toggle('hidden', loggedIn);
+  for (const s of ['main', '#fab', '#btnLogout']) $(s).classList.toggle('hidden', !loggedIn);
+  clearInterval(slotTimer);
+  if (loggedIn) { refreshSlots(); slotTimer = setInterval(refreshSlots, 8000); }
+  else {
+    clearInterval(pairTimer);
+    for (const s of ['#modal', '#pairModal']) $(s).classList.add('hidden');
+    $('#slots').textContent = '';
+    $('#instanceList').innerHTML = '';
+  }
+}
+async function enter(url) {
+  $('#a-error').textContent = '';
+  try {
+    await api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: $('#a-user').value, password: $('#a-pass').value }) });
+    $('#a-pass').value = '';
+    showApp(true);
+  } catch (e) { $('#a-error').textContent = e.message; }
+}
+$('#btnLogin').onclick = () => enter('/api/login');
+$('#btnRegister').onclick = () => enter('/api/register');
+$('#a-pass').onkeydown = (e) => { if (e.key === 'Enter') enter('/api/login'); };
+$('#btnLogout').onclick = async () => { await api('/api/logout', { method: 'POST' }).catch(() => {}); showApp(false); };
+
+api('/api/me').then(() => showApp(true)).catch((e) => { showApp(false); if (e.status !== 401) $('#a-error').textContent = e.message; });

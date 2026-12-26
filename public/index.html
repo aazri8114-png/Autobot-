@@ -11,10 +11,22 @@
 <body>
   <header class="topbar">
     <div class="brand">Autobot <span>by Noble</span></div>
-    <div class="slots" id="slots">memuat slot server…</div>
+    <div class="account"><span class="slots" id="slots"></span><button id="btnLogout" class="x hidden">Keluar</button></div>
   </header>
 
-  <main>
+  <section id="auth" class="auth hidden">
+    <h1>Masuk ke Autobot</h1>
+    <p class="hint">Setiap akun hanya bisa melihat dan menghapus botnya sendiri.</p>
+    <label for="a-user">Username</label>
+    <input id="a-user" autocomplete="username" autocapitalize="none" maxlength="20" />
+    <label for="a-pass">Password (minimal 8 karakter)</label>
+    <input id="a-pass" type="password" autocomplete="current-password" maxlength="100" />
+    <p id="a-error" class="error" role="alert"></p>
+    <button id="btnLogin" class="btn btn-primary">Masuk</button>
+    <button id="btnRegister" class="btn btn-outline">Daftar akun baru</button>
+  </section>
+
+  <main class="hidden">
     <section class="hero">
       <h1>Bikin bot WhatsApp sendiri, tanpa coding.</h1>
       <p>Gratis. Pilih fitur, tautkan nomor WhatsApp, lalu bot kamu siap dipakai.</p>
@@ -25,7 +37,7 @@
     <section id="instanceList" class="instances"></section>
   </main>
 
-  <button id="fab" class="fab" >Buat bot baru</button>
+  <button id="fab" class="fab hidden">Buat bot baru</button>
 
   <!-- ══════ Modal builder ══════ -->
   <div id="modal" class="modal hidden">
