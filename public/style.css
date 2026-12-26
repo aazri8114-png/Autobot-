@@ -42,3 +42,20 @@ input[type=checkbox]{accent-color:var(--brand)}
 .hint{font-size:13px;color:var(--muted)}
 .code{font-size:34px;font-weight:800;letter-spacing:.1em;text-align:center;background:var(--hl);color:#10271f;border-radius:14px;padding:18px}
 .hidden{display:none!important}
+
+/* form: judul dan tombol tetap terlihat, hanya isi yang digulir */
+:root{--ok:var(--brand)}
+.modal{padding-top:24px}
+.modal-box{display:flex;flex-direction:column;overflow:hidden;max-height:100%}
+.modal-head{flex:none;position:static;padding:14px 20px}
+.x{border:1.5px solid var(--line);border-radius:10px;color:var(--ink);padding:8px 14px}
+.modal-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.modal-body>.btn{width:100%}
+.features{max-height:none;overflow:visible;padding:0 12px}
+.feat-group+.feat-group{border-top:1px solid var(--line)}
+summary{padding:13px 0}
+.feat-cmd{flex-wrap:nowrap;align-items:flex-start;gap:10px;margin:0 0 12px}
+.feat-cmd input{flex:none;width:18px;height:18px;margin:2px 0 0}
+.modal-actions{position:sticky;bottom:0;grid-template-columns:1fr 1.5fr;background:var(--surface);margin:16px -20px 0;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line)}
+.modal-actions .btn{padding:14px 8px}
+body:has(.modal:not(.hidden)){overflow:hidden}

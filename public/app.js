@@ -38,7 +38,7 @@ async function loadFeatures() {
   try {
     const d = await api('/api/features');
     box.innerHTML = d.features.map((cat) => `
-      <details class="feat-group" open>
+      <details class="feat-group">
         <summary>${esc(cat.name)} <span style="font-weight:400;color:var(--muted)">(${cat.cmds.length})</span></summary>
         ${cat.cmds.map((c) => `
           <label class="feat-cmd">
