@@ -1,0 +1,9 @@
+[build]
+  publish = "public"
+
+# Ganti IP-VPS-KAMU dengan alamat server yang menjalankan server.js
+[[redirects]]
+  from = "/api/*"
+  to = "http://IP-VPS-KAMU:3000/api/:splat"
+  status = 200
+  force = true

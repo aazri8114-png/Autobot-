@@ -1,0 +1,6 @@
+bots/
+data/
+bot-source/
+node_modules/
+.env
+*.zip

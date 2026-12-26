@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Autobot by Noble</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700;800&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Autobot <span>by Noble</span></div>
+    <div class="slots" id="slots">memuat slot server…</div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Bikin bot WhatsApp sendiri, tanpa coding.</h1>
+      <p>Gratis. Pilih fitur, tautkan nomor WhatsApp, lalu bot kamu siap dipakai.</p>
+      <ol class="steps"><li>Isi nama bot dan data owner</li><li>Masukkan nomor yang mau dijadikan bot</li><li>Ketik kode pairing di WhatsApp</li></ol>
+      <h2>Daftar bot</h2>
+    </section>
+
+    <section id="instanceList" class="instances"></section>
+  </main>
+
+  <button id="fab" class="fab" >Buat bot baru</button>
+
+  <!-- ══════ Modal builder ══════ -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-head">
+        <h2>Buat Script Bot</h2>
+        <button class="x" data-close>Tutup</button>
+      </div>
+
+      <div class="modal-body">
+        <label>Nama Bot</label>
+        <input id="f-botname" placeholder="Contoh: Bot Nongkrong Squad" maxlength="40" />
+
+        <label>Nomor Owner (format 62xxx)</label>
+        <input id="f-ownernum" placeholder="628123456789" maxlength="16" />
+
+        <label>Nama Owner</label>
+        <input id="f-ownername" placeholder="Nama kamu" maxlength="40" />
+
+        <label>Thumbnail Bot (opsional)</label>
+        <input id="f-thumb" type="file" accept="image/*" />
+
+        <label>Pilih Fitur</label>
+        <div id="features" class="features">memuat daftar fitur asli dari source bot…</div>
+
+        <div class="modal-actions">
+          <button id="btnZip" class="btn btn-outline">Unduh ZIP</button>
+          <button id="btnDirect" class="btn btn-primary">Buat bot sekarang</button>
+        </div>
+        <p class="hint">Unduh ZIP: kamu dapat file bot siap jalan di servermu sendiri (semua kode asli, tanpa enkripsi — supaya kamu bisa cek sendiri isinya). Buat bot sekarang: bot jalan di server Azri, lanjut ke tahap pairing.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ Modal pairing ══════ -->
+  <div id="pairModal" class="modal hidden">
+    <div class="modal-box small">
+      <div class="modal-head">
+        <h2>Pairing Bot</h2>
+        <button class="x" data-close-pair>Tutup</button>
+      </div>
+      <div class="modal-body" id="pairBody">
+        <label>Nomor WhatsApp yang mau dijadikan bot</label>
+        <input id="p-number" placeholder="628123456789" maxlength="16" />
+        <button id="btnPair" class="btn btn-primary" style="margin-top:10px">Pairing Sekarang</button>
+        <div id="pairResult"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════ Popup peringatan server penuh ══════ -->
+  <div id="warnPopup" class="warn-overlay hidden">
+    <div class="warn-box">
+      <div class="warn-title">Peringatan</div>
+      <p id="warnText"></p>
+      <button class="btn btn-outline" data-close-warn>Mengerti</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
